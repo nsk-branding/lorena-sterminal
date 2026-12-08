@@ -84,7 +84,6 @@ body {
   border: 1px solid var(--border-strong);
 }
 
-/* Linux-style title bar (no traffic lights) */
 .terminal__bar {
   display: flex;
   align-items: center;
@@ -112,7 +111,6 @@ body {
 .terminal__title strong { color: var(--fg); font-weight: 700; }
 .terminal__title .accent { color: var(--orange); }
 
-/* === Output === */
 .terminal__output {
   padding: var(--space-md) var(--space-lg);
   overflow-y: auto;
@@ -130,7 +128,6 @@ body {
 }
 .terminal__output::-webkit-scrollbar-thumb:hover { background: var(--orange-dim); }
 
-/* === Prompt === */
 .terminal__prompt {
   display: flex;
   align-items: center;
@@ -152,9 +149,9 @@ body {
   font: inherit;
   caret-color: var(--orange);
   padding: 0;
+  transition: opacity 0.2s;
 }
 
-/* === Output lines === */
 .line { white-space: pre-wrap; word-break: break-word; margin-bottom: 0.1em; }
 .line--echo .prompt-echo { color: var(--orange); font-weight: 700; }
 .line--error { color: var(--red); }
@@ -350,9 +347,13 @@ body {
     unlock(r) { sessStore.set(r, '1'); },
     async prompt({ terminal, resource, label = 'Password' }) {
       if (this.isUnlocked(resource)) return true;
-      terminal.print(`🔒 ${escapeHtml(label)} required for "${escapeHtml(resource)}":`, 'line line--warm');
-      const pwd = await terminal.readPassword('> ');
-      terminal.print('> ' + '*'.repeat(pwd.length), 'line line--muted');
+      
+      // Pedimos la contraseña de forma limpia
+      const pwd = await terminal.readPassword(`🔒 ${escapeHtml(label)} required for "${escapeHtml(resource)}": `);
+      
+      // Imprimimos los asteriscos simulados (porque el input real lo bloqueamos)
+      terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
+      
       const lower = pwd.toLowerCase();
       if (lower === 'hunter2') terminal.print('🎯 The most famous password on the internet. Well played.', 'line line--success');
       else if (lower === 'lorena') { terminal.print('👑 Admin mode unlocked.', 'line line--success'); sessStore.set('admin','1'); }
@@ -360,7 +361,8 @@ body {
       else if (['password','1234','123456'].includes(lower)) terminal.print('😅 That password falls on its own, but I trust you.', 'line line--warm');
       else if (pwd.length < 3) terminal.print('🤨 Very short password... but nothing happens here.', 'line line--muted');
       else terminal.print('🔓 Access granted.', 'line line--success');
-      await terminal.simulateProgress('Verifying credentials', 500);
+      
+      await terminal.simulateProgress('Verifying credentials', 400);
       this.unlock(resource);
       return true;
     },
@@ -372,38 +374,8 @@ body {
       about: {
         type: 'dir',
         children: {
-          'bio.txt': {
-            type: 'file',
-            content: `Hi 👋 I'm Lorena.
-
-Curious, versatile developer with a lot of drive.
-I like touching the whole stack: frontend, backend, design, devops...
-if it codes or deploys, I'm in.
-
-Type "help" to get started.
-`,
-          },
-          'stack.md': {
-            type: 'file',
-            content: `# Lorena's Stack
-
-## Frontend
-- HTML, CSS, JavaScript (vanilla lover)
-- React, Vue, Svelte
-- Responsive design & accessibility
-
-## Backend
-- Node.js, Express, Python, FastAPI
-- PostgreSQL, MongoDB, SQLite
-
-## DevOps & Tools
-- Git, Docker, Linux, CI/CD
-- Vite, npm, pnpm
-
-## Design
-- Figma, UX/UI, prototyping
-`,
-          },
+          'bio.txt': { type: 'file', content: `Hi 👋 I'm Lorena.\n\nCurious, versatile developer with a lot of drive.\nI like touching the whole stack: frontend, backend, design, devops...\nif it codes or deploys, I'm in.\n\nType "help" to get started.\n` },
+          'stack.md': { type: 'file', content: `# Lorena's Stack\n\n## Frontend\n- HTML, CSS, JavaScript (vanilla lover)\n- React, Vue, Svelte\n- Responsive design & accessibility\n\n## Backend\n- Node.js, Express, Python, FastAPI\n- PostgreSQL, MongoDB, SQLite\n\n## DevOps & Tools\n- Git, Docker, Linux, CI/CD\n- Vite, npm, pnpm\n\n## Design\n- Figma, UX/UI, prototyping\n` },
         },
       },
       projects: {
@@ -412,25 +384,13 @@ Type "help" to get started.
           'project-1': {
             type: 'dir',
             children: {
-              'README.md': {
-                type: 'file',
-                content: `# Project 1
-
-A project will go here.
-`,
-              },
+              'README.md': { type: 'file', content: `# Project 1\n\nA project will go here.\n` },
             },
           },
           'project-2': {
             type: 'dir',
             children: {
-              'README.md': {
-                type: 'file',
-                content: `# Project 2
-
-Another project will go here.
-`,
-              },
+              'README.md': { type: 'file', content: `# Project 2\n\nAnother project will go here.\n` },
             },
           },
         },
@@ -438,29 +398,14 @@ Another project will go here.
       secret: {
         type: 'dir',
         children: {
-          'birthday.txt': {
-            type: 'file',
-            sensitive: true,
-            content: `Birthday: 21/12
-`,
-          },
-          'dates.txt': {
-            type: 'file',
-            sensitive: true,
-            content: `5/9
-`,
-          },
+          'birthday.txt': { type: 'file', sensitive: true, content: `Birthday: 21/12\n` },
+          'dates.txt': { type: 'file', sensitive: true, content: `5/9\n` },
         },
       },
       contact: {
         type: 'dir',
         children: {
-          'email.txt': {
-            type: 'file',
-            sensitive: true,
-            content: `📧 Email: anadieleamarga1dulce@gmail.com
-`,
-          },
+          'email.txt': { type: 'file', sensitive: true, content: `📧 Email: anadieleamarga1dulce@gmail.com\n` },
         },
       },
     },
@@ -803,18 +748,16 @@ Another project will go here.
         return;
       }
       if (cmd.startsWith('rm -rf')) {
-        terminal.print('[sudo] password for visitor:', 'line line--warm');
-        const pwd = await terminal.readPassword();
-        terminal.print('*'.repeat(pwd.length), 'line line--muted');
+        const pwd = await terminal.readPassword('[sudo] password for visitor: ');
+        terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
         await terminal.simulateProgress('Requesting kernel permission', 600);
         terminal.print('🚨 ACCESS DENIED. Nice try 😈', 'line line--error');
         terminal.print('(but check the "rm -rf /" egg without sudo...)', 'line line--muted');
         easter.unlock('sudo-rm', terminal);
         return;
       }
-      terminal.print('[sudo] password for visitor:', 'line line--warm');
-      const pwd = await terminal.readPassword();
-      terminal.print('*'.repeat(pwd.length), 'line line--muted');
+      const pwd = await terminal.readPassword('[sudo] password for visitor: ');
+      terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
       await terminal.simulateProgress('Verifying sudoers', 700);
       terminal.print('visitor is not in the sudoers file. This incident has been reported. 🚨', 'line line--error');
       terminal.print('(just kidding, nothing was reported)', 'line line--muted');
@@ -986,9 +929,9 @@ AUTHOR
     passwd: async ({ terminal }) => {
       terminal.print('Changing system password...', 'line line--warm');
       const old = await terminal.readPassword('Current password: ');
-      terminal.print('*'.repeat(old.length), 'line line--muted');
+      terminal.print('*'.repeat(old.length || 4), 'line line--muted');
       const np = await terminal.readPassword('New password: ');
-      terminal.print('*'.repeat(np.length), 'line line--muted');
+      terminal.print('*'.repeat(np.length || 4), 'line line--muted');
       await terminal.simulateProgress('Updating', 600);
       terminal.print('✓ Password updated.', 'line line--success');
     },
@@ -1019,6 +962,7 @@ AUTHOR
     _bindEvents() {
       this.form.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (this.input.disabled) return;
         const line = this.input.value.trim();
         this.input.value = '';
         if (line) this._exec(line);
@@ -1032,10 +976,14 @@ AUTHOR
       });
 
       const promptEl = document.querySelector('.terminal__prompt');
-      if (promptEl) promptEl.addEventListener('click', () => this.input.focus());
+      if (promptEl) promptEl.addEventListener('click', () => {
+        if (!this.input.disabled) this.input.focus();
+      });
       const terminalEl = document.querySelector('.terminal');
       if (terminalEl) terminalEl.addEventListener('click', (e) => {
-        if (!e.target.closest('button, a, input, textarea, dialog')) this.input.focus();
+        if (!this.input.disabled && !e.target.closest('button, a, input, textarea, dialog')) {
+          this.input.focus();
+        }
       });
     }
 
@@ -1129,37 +1077,57 @@ AUTHOR
 
     readPassword(promptText = '> ') {
       return new Promise((resolve) => {
+        // 1. Mostramos el texto del prompt en la interfaz
         const line = document.createElement('div');
         line.className = 'line line--warm';
         line.innerHTML = `<span class="line--warm">${escapeHtml(promptText)}</span><span class="password-echo"></span>`;
         const echo = line.querySelector('.password-echo');
         this.output.appendChild(line);
         this._scrollBottom();
+
+        // 2. Deshabilitamos temporalmente el input real de la terminal para que no capture el Enter
+        this.input.disabled = true;
+        this.input.style.opacity = '0.3';
+
+        // 3. Creamos el input invisible que sí va a recibir el texto
         const tempInput = document.createElement('input');
         tempInput.type = 'text';
-        tempInput.className = 'sr-only';
+        tempInput.className = 'sr-only'; 
         tempInput.setAttribute('aria-label', promptText);
         document.body.appendChild(tempInput);
-        tempInput.focus();
+        
+        // Enfocamos en el siguiente frame para evitar bugs de focus del navegador
+        setTimeout(() => tempInput.focus(), 10);
+
         let buf = '';
-        const handler = (e) => {
+        // Usamos el evento 'input' en lugar de keydown para capturar de forma nativa
+        const inputHandler = (e) => {
+          buf = e.target.value;
+          echo.textContent = '*'.repeat(buf.length);
+          this._scrollBottom();
+        };
+        
+        const keydownHandler = (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            tempInput.removeEventListener('keydown', handler);
+            
+            // Limpiamos y cerramos
+            tempInput.removeEventListener('input', inputHandler);
+            tempInput.removeEventListener('keydown', keydownHandler);
             tempInput.remove();
+            
+            // Restauramos el input real
+            this.input.disabled = false;
+            this.input.style.opacity = '1';
+            
+            this.print('', 'line'); // Salto de línea visual
             this.input.focus();
             resolve(buf);
-          } else if (e.key === 'Backspace') {
-            e.preventDefault();
-            buf = buf.slice(0, -1);
-            echo.textContent = '*'.repeat(buf.length);
-          } else if (e.key.length === 1) {
-            e.preventDefault();
-            buf += e.key;
-            echo.textContent = '*'.repeat(buf.length);
           }
         };
-        tempInput.addEventListener('keydown', handler);
+
+        tempInput.addEventListener('input', inputHandler);
+        tempInput.addEventListener('keydown', keydownHandler);
       });
     }
 
