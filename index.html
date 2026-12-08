@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Terminal Linux de Lorena.">
+<meta name="author" content="Lorena">
+<meta name="theme-color" content="#1a1b26">
+<title>lorena@portfolio:~$</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1a1b26; --bg-alt: #16161e; --bg-elevated: #24283b; --border: #2f334d;
+  --fg: #c0caf5; --fg-muted: #565f89; --fg-dim: #3b4261;
+  --accent: #7aa2f7; --accent-2: #bb9af7; --accent-warm: #ff9e64; --accent-warm-2: #ff7a45;
+  --green: #9ece6a; --yellow: #e0af68; --red: #f7768e; --cyan: #7dcfff;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+  --space-xs: 0.25rem; --space-sm: 0.5rem; --space-md: 1rem; --space-lg: 1.5rem;
+  --radius-window: 12px; --radius-sm: 6px;
+  --shadow-window: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.03);
+  --transition: 150ms ease;
+  --fs-base: clamp(0.85rem, 0.6rem + 0.6vw, 1rem); --fs-sm: 0.85em;
+}
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font-mono); font-size: var(--fs-base); line-height: 1.6;
+  color: var(--fg); background: var(--bg-alt);
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(122,162,247,0.08), transparent 40%),
+    radial-gradient(circle at 80% 90%, rgba(187,154,247,0.08), transparent 40%);
+  display: grid; place-items: center; padding: clamp(0.5rem, 2vw, 2rem);
+  min-height: 100%; overflow: hidden;
+}
+::selection { background: var(--accent-warm); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+.terminal {
+  width: min(1100px, 100%); height: min(720px, 92dvh);
+  display: grid; grid-template-rows: auto 1fr auto;
+  border-radius: var(--radius-window); box-shadow: var(--shadow-window);
+  overflow: hidden; background: var(--bg); border: 1px solid var(--border);
+}
+.terminal__bar { display: flex; align-items: center; gap: var(--space-md); padding: 0.6rem var(--space-md); background: var(--bg-elevated); border-bottom: 1px solid var(--border); }
+.terminal__dots { display: flex; gap: 0.5rem; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.dot--red { background: var(--red); } .dot--yellow { background: var(--yellow); } .dot--green { background: var(--green); }
+.terminal__title { font-size: var(--fs-sm); font-weight: 400; color: var(--fg-muted); flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.terminal__spacer { width: 60px; }
+.terminal__output { padding: var(--space-md) var(--space-lg); overflow-y: auto; overflow-x: hidden; font-size: 0.92em; scroll-behavior: smooth; overscroll-behavior: contain; }
+.terminal__output::-webkit-scrollbar { width: 10px; }
+.terminal__output::-webkit-scrollbar-track { background: var(--bg); }
+.terminal__output::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; border: 2px solid var(--bg); }
+.terminal__output::-webkit-scrollbar-thumb:hover { background: var(--fg-dim); }
+.terminal__prompt { display: flex; align-items: center; gap: 0.5ch; padding: 0.5rem var(--space-lg) 1rem; background: var(--bg); border-top: 1px solid transparent; cursor: text; flex-wrap: wrap; }
+.prompt__user { color: var(--green); white-space: nowrap; font-weight: 700; }
+.prompt__input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--fg); font: inherit; caret-color: var(--accent-warm); padding: 0; }
+.line { white-space: pre-wrap; word-break: break-word; margin-bottom: 0.15em; }
+.line--echo .prompt-echo { color: var(--green); font-weight: 700; }
+.line--error { color: var(--red); } .line--success { color: var(--green); } .line--muted { color: var(--fg-muted); }
+.line--accent { color: var(--accent); } .line--accent2 { color: var(--accent-2); } .line--warm { color: var(--accent-warm); }
+.ls-dir { color: var(--accent); font-weight: 700; } .ls-file { color: var(--fg); } .ls-img { color: var(--accent-2); }
+.contact-link { color: var(--accent-warm); text-decoration: none; border-bottom: 1px dashed currentColor; transition: opacity var(--transition); word-break: break-all; }
+.contact-link:hover { opacity: 0.8; border-bottom-style: solid; }
+.editor { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-alt); margin: 0.5rem 0; overflow: hidden; display: flex; flex-direction: column; font-size: 0.92em; }
+.editor__header, .editor__footer { padding: 0.4rem 0.75rem; background: var(--bg-elevated); font-size: 0.85em; }
+.editor__header { border-bottom: 1px solid var(--border); } .editor__footer { border-top: 1px solid var(--border); color: var(--fg-muted); }
+.editor__tag { background: var(--accent-warm); color: var(--bg); font-weight: 700; padding: 0 0.4em; border-radius: 3px; }
+.editor__status { padding: 0.25rem 0.75rem; background: var(--bg-elevated); border-top: 1px solid var(--border); font-size: 0.8em; }
+.editor__textarea { width: 100%; min-height: 260px; max-height: 50dvh; background: transparent; color: var(--fg); font: inherit; border: none; outline: none; resize: vertical; padding: 0.75rem; caret-color: var(--accent-warm); line-height: 1.5; }
+.editor__textarea:focus { box-shadow: inset 0 0 0 1px var(--accent-warm); }
+.modal { border: 1px solid var(--border); border-radius: var(--radius-window); background: var(--bg-elevated); color: var(--fg); padding: 0; max-width: min(90vw, 1000px); max-height: 90dvh; box-shadow: var(--shadow-window); overflow: hidden; }
+.modal::backdrop { background: rgba(10,10,15,0.85); backdrop-filter: blur(6px); }
+.modal__figure { display: flex; flex-direction: column; margin: 0; }
+.modal__img { max-width: 100%; max-height: 75dvh; object-fit: contain; display: block; background: var(--bg); }
+.modal__caption { padding: var(--space-sm) var(--space-md); font-size: var(--fs-sm); color: var(--fg-muted); border-top: 1px solid var(--border); text-align: center; }
+.modal__close { position: absolute; top: 0.5rem; right: 0.5rem; width: 32px; height: 32px; border-radius: var(--radius-sm); border: none; background: rgba(0,0,0,0.5); color: var(--fg); font-size: 1.3rem; cursor: pointer; display: grid; place-items: center; transition: background var(--transition); z-index: 2; }
+.modal__close:hover { background: var(--red); color: var(--bg); }
+@media (max-width: 640px) {
+  .terminal__bar { padding: 0.4rem 0.6rem; gap: 0.5rem; }
+  .terminal__spacer { width: 40px; }
+  .terminal__output { padding: var(--space-sm) var(--space-md); }
+  .terminal__prompt { padding: 0.4rem var(--space-md) 0.8rem; }
+  .editor__textarea { min-height: 180px; }
+}
+</style>
+</head>
+<body>
+<main class="terminal" role="application" aria-label="Terminal interactiva de Lorena">
+  <header class="terminal__bar">
+    <div class="terminal__dots" aria-hidden="true">
+      <span class="dot dot--red"></span>
+      <span class="dot dot--yellow"></span>
+      <span class="dot dot--green"></span>
+    </div>
+    <h1 class="terminal__title">lorena@portfolio: ~ — zsh</h1>
+    <div class="terminal__spacer" aria-hidden="true"></div>
+  </header>
+
+  <section class="terminal__output" id="terminal-output" role="log" aria-live="polite" aria-label="Historial de comandos y resultados"></section>
+
+  <form class="terminal__prompt" id="terminal-form" autocomplete="off">
+    <label for="terminal-input" class="sr-only">Escribe un comando</label>
+    <span class="prompt__user" id="prompt-path" aria-hidden="true">lorena@portfolio:<span class="line--warm">~</span>$</span>
+    <input id="terminal-input" type="text" class="prompt__input" spellcheck="false" autocapitalize="off" autocorrect="off" aria-describedby="terminal-hint">
+    <p id="terminal-hint" class="sr-only">Escribe "help" para ver los comandos disponibles.</p>
+  </form>
+</main>
+
+<dialog id="image-modal" class="modal" aria-labelledby="modal-caption">
+  <button class="modal__close" aria-label="Cerrar imagen">×</button>
+  <figure class="modal__figure">
+    <img id="modal-img" alt="" class="modal__img">
+    <figcaption id="modal-caption" class="modal__caption"></figcaption>
+  </figure>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  // ─── Utilidades ──────────────────────────────────────────────
+  const escapeHtml = (str) => {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+  };
+
+  const NS = 'lorena.terminal.';
+  const storage = {
+    get(k, fb = null) { try { const r = localStorage.getItem(NS+k); return r === null ? fb : JSON.parse(r); } catch { return fb; } },
+    set(k, v) { try { localStorage.setItem(NS+k, JSON.stringify(v)); return true; } catch { return false; } },
+    remove(k) { try { localStorage.removeItem(NS+k); } catch {} },
+  };
+  const fileKey = (arr) => 'file:' + arr.map(encodeURIComponent).join('/');
+
+  // ─── Easter eggs ─────────────────────────────────────────────
+  const EASTER_KEY = 'easter:found';
+  const EASTER_TOTAL = 12;
+  const easter = {
+    get found() { return new Set(storage.get(EASTER_KEY, [])); },
+    get total() { return EASTER_TOTAL; },
+    unlock(name, terminal) {
+      const found = this.found;
+      if (found.has(name)) return;
+      found.add(name);
+      storage.set(EASTER_KEY, [...found]);
+      terminal.print(`🥚 Easter egg desbloqueado: ${escapeHtml(name)} (${found.size}/${EASTER_TOTAL})`, 'line line--warm');
+      if (found.size === EASTER_TOTAL) {
+        terminal.print('', 'line');
+        terminal.print('🏆 ¡¡HAS ENCONTRADO TODOS LOS SECRETOS!!', 'line line--success');
+        terminal.print('Escribe "congrats" para reclamar tu premio.', 'line line--accent2');
+      }
+    },
+    reset() { storage.remove(EASTER_KEY); },
+  };
+
+  // ─── Auth (teatro) ───────────────────────────────────────────
+  const authNS = 'auth:';
+  const sessStore = {
+    get(k) { try { return sessionStorage.getItem(authNS+k); } catch { return null; } },
+    set(k, v) { try { sessionStorage.setItem(authNS+k, v); } catch {} },
+  };
+  const auth = {
+    isUnlocked(r) { return sessStore.get(r) === '1'; },
+    unlock(r) { sessStore.set(r, '1'); },
+    async prompt({ terminal, resource, label = 'Contraseña' }) {
+      if (this.isUnlocked(resource)) return true;
+      terminal.print(`🔒 ${escapeHtml(label)} para acceder a "${escapeHtml(resource)}":`, 'line line--warm');
+      terminal.print('(pista: prueba lo que quieras, esto es un juego)', 'line line--muted');
+      const pwd = await terminal.readPassword('> ');
+      terminal.print('> ' + '*'.repeat(pwd.length), 'line line--muted');
+      const lower = pwd.toLowerCase();
+      if (lower === 'hunter2') terminal.print('🎯 ¡Has usado la contraseña más famosa de internet! Bien jugado.', 'line line--success');
+      else if (lower === 'lorena') { terminal.print('👑 Modo admin desbloqueado.', 'line line--success'); sessStore.set('admin','1'); }
+      else if (lower === 'admin') terminal.print('😏 "admin": el clásico. Vale, pase.', 'line line--accent2');
+      else if (['password','1234','123456'].includes(lower)) terminal.print('😅 Esa contraseña se cae sola, pero confío en ti.', 'line line--warm');
+      else if (pwd.length < 3) terminal.print('🤨 Contraseña muy corta... pero aquí no pasa nada.', 'line line--muted');
+      else terminal.print('🔓 Acceso concedido. (Spoiler: cualquier contraseña vale 😉)', 'line line--success');
+      await terminal.simulateProgress('Verificando credenciales', 500);
+      this.unlock(resource);
+      return true;
+    },
+  };
+
+  // ─── Filesystem ──────────────────────────────────────────────
+  const FILESYSTEM_DATA = {
+    type: 'dir',
+    children: {
+      about: { type: 'dir', children: {
+        'bio.txt': { type: 'file', content: `Hola 👋 Soy Lorena.
+
+Desarrolladora curiosa, versátil y con muchas ganas.
+Me gusta tocar todo el stack: frontend, backend, diseño, devops...
+si pica código o se despliega, me animo.
+
+Este portfolio es una terminal de Linux para que explores
+a tu ritmo. Escribe "help" para empezar.
+` },
+        'stack.md': { type: 'file', content: `# Stack de Lorena
+
+## Frontend
+- HTML, CSS, JavaScript (vanilla lover)
+- React, Vue, Svelte
+- Diseño responsive & accesibilidad
+
+## Backend
+- Node.js, Express, Python, FastAPI
+- PostgreSQL, MongoDB, SQLite
+
+## DevOps & Tools
+- Git, Docker, Linux, CI/CD
+- Vite, npm, pnpm
+
+## Diseño
+- Figma, UX/UI, prototipado
+` },
+      }},
+      projects: { type: 'dir', children: {
+        'terminal-portfolio': { type: 'dir', children: {
+          'README.md': { type: 'file', content: `# Terminal Linux
+
+Este mismo proyecto que estás viendo.
+
+- HTML semántico + accesibilidad
+- CSS modular con design tokens
+- JS vanilla con ES modules
+- Filesystem virtual navegable
+` },
+        }},
+        'proyecto-2': { type: 'dir', children: {
+          'README.md': { type: 'file', content: `# Proyecto 2
+
+Aquí irá otro proyecto chulo.
+` },
+        }},
+      }},
+      contact: { type: 'dir', children: {
+        'email.txt': { type: 'file', sensitive: true, content: `📧 Correo: anadieleamarga1dulce@gmail.com
+
+Escríbeme si quieres hablar de:
+  · Colaboraciones
+  · Proyectos freelance
+  · Oportunidades laborales
+  · O simplemente charlar de código ☕
+
+Respondo normalmente en menos de 48h.
+` },
+        'github.txt': { type: 'file', content: 'https://github.com/lorena\n' },
+        'linkedin.txt': { type: 'file', content: 'https://linkedin.com/in/lorena\n' },
+      }},
+    },
+  };
+
+  class FileSystem {
+    constructor(tree) { this.root = tree; this.cwd = []; this._hydrate(); }
+    _hydrate() {
+      const walk = (node, path = []) => {
+        if (node.type !== 'dir') return;
+        for (const [name, child] of Object.entries(node.children || {})) {
+          const np = [...path, name];
+          if (child.type === 'file') {
+            const saved = storage.get(fileKey(np));
+            if (typeof saved === 'string') child.content = saved;
+          } else if (child.type === 'dir') walk(child, np);
+        }
+      };
+      walk(this.root);
+    }
+    getCurrentNode() { return this.cwd.reduce((n, name) => n.children[name], this.root); }
+    getPathString() { return this.cwd.length === 0 ? '~' : '~/' + this.cwd.join('/'); }
+    resolve(pathArg = '.') {
+      if (!pathArg || pathArg === '.' || pathArg === './') return this.getCurrentNode();
+      if (pathArg === '~' || pathArg === '/') return this.root;
+      let parts;
+      if (pathArg.startsWith('~') || pathArg.startsWith('/')) parts = pathArg.replace(/^[~/]+/, '').split('/');
+      else parts = [...this.cwd, ...pathArg.split('/')];
+      const stack = [];
+      for (const p of parts) { if (!p || p === '.') continue; if (p === '..') { stack.pop(); continue; } stack.push(p); }
+      let node = this.root;
+      for (const part of stack) { if (node.type !== 'dir' || !node.children?.[part]) return null; node = node.children[part]; }
+      return node;
+    }
+    cd(pathArg) {
+      const target = this.resolve(pathArg);
+      if (!target) return { ok: false, error: `No such file or directory: ${pathArg}` };
+      if (target.type !== 'dir') return { ok: false, error: `Not a directory: ${pathArg}` };
+      if (pathArg === '~' || pathArg === '/') { this.cwd = []; return { ok: true }; }
+      const parts = (pathArg.startsWith('~') || pathArg.startsWith('/'))
+        ? pathArg.replace(/^[~/]+/, '').split('/')
+        : [...this.cwd, ...pathArg.split('/')];
+      const stack = [];
+      for (const p of parts) { if (!p || p === '.') continue; if (p === '..') stack.pop(); else stack.push(p); }
+      this.cwd = stack;
+      return { ok: true };
+    }
+    getAbsolutePath(rel) {
+      if (!rel || rel === '.') return [...this.cwd];
+      if (rel === '~' || rel === '/') return [];
+      const parts = (rel.startsWith('~') || rel.startsWith('/'))
+        ? rel.replace(/^[~/]+/, '').split('/')
+        : [...this.cwd, ...rel.split('/')];
+      const stack = [];
+      for (const p of parts) { if (!p || p === '.') continue; if (p === '..') stack.pop(); else stack.push(p); }
+      return stack;
+    }
+    saveFile(pathArr, content) {
+      const ok = storage.set(fileKey(pathArr), content);
+      if (!ok) return false;
+      let node = this.root;
+      for (const part of pathArr) { if (node.type !== 'dir' || !node.children?.[part]) return false; node = node.children[part]; }
+      if (node.type !== 'file') return false;
+      node.content = content;
+      return true;
+    }
+  }
+
+  // ─── Parser ──────────────────────────────────────────────────
+  const parseCommand = (line) => {
+    const tokens = [];
+    const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+    let m;
+    while ((m = re.exec(line)) !== null) tokens.push(m[1] ?? m[2] ?? m[3]);
+    if (tokens.length === 0) return { cmd: '', args: [], flags: [], raw: line };
+    const [cmd, ...rest] = tokens;
+    return { cmd: cmd.toLowerCase(), args: rest.filter(t => !t.startsWith('-')), flags: rest.filter(t => t.startsWith('-')), raw: line };
+  };
+
+  // ─── Editor ──────────────────────────────────────────────────
+  function openEditor({ fs, terminal, filename, mode = 'nano' }) {
+    const target = fs.resolve(filename);
+    if (!target) { terminal.print(`${mode}: ${escapeHtml(filename)}: No such file or directory`, 'line line--error'); return; }
+    if (target.type === 'dir') { terminal.print(`${mode}: ${escapeHtml(filename)}: Is a directory`, 'line line--error'); return; }
+    if (target.type !== 'file') { terminal.print(`${mode}: ${escapeHtml(filename)}: No es un archivo de texto editable`, 'line line--error'); return; }
+    const absPath = fs.getAbsolutePath(filename);
+    const original = target.content ?? '';
+    let buffer = original;
+    let dirty = false;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = `editor editor--${mode}`;
+    wrapper.setAttribute('role', 'group');
+    wrapper.setAttribute('aria-label', `Editor ${mode}: ${filename}`);
+
+    const header = document.createElement('div');
+    header.className = 'editor__header';
+    header.innerHTML = mode === 'vim'
+      ? `<span class="editor__tag">-- VIM --</span> <span class="line--muted">${escapeHtml(filename)}</span>`
+      : `  GNU nano 7.2   Archivo: <span class="line--warm">${escapeHtml(filename)}</span>`;
+    wrapper.appendChild(header);
+
+    const textarea = document.createElement('textarea');
+    textarea.className = 'editor__textarea';
+    textarea.value = original;
+    textarea.spellcheck = false;
+    textarea.setAttribute('aria-label', `Contenido de ${filename}`);
+    wrapper.appendChild(textarea);
+
+    const status = document.createElement('div');
+    status.className = 'editor__status';
+    wrapper.appendChild(status);
+
+    const footer = document.createElement('div');
+    footer.className = 'editor__footer';
+    footer.innerHTML = mode === 'vim'
+      ? `<span class="line--warm">-- INSERT --</span>  ·  Ctrl+S guardar · Ctrl+X salir · Esc cancelar`
+      : `^S Guardar   ^X Salir   Esc Cancelar`;
+    wrapper.appendChild(footer);
+
+    const updateStatus = () => {
+      const lines = buffer.split('\n').length;
+      status.innerHTML = `<span class="line--muted">${lines} líneas · ${buffer.length} chars</span>` +
+        (dirty ? ` · <span class="line--warm">[modificado]</span>` : '');
+    };
+    updateStatus();
+
+    terminal.output.appendChild(wrapper);
+    terminal._scrollBottom();
+    terminal.input.blur();
+    textarea.focus();
+
+    const closeEditor = () => { wrapper.remove(); terminal.input.focus(); terminal._scrollBottom(); };
+    const save = () => {
+      const ok = fs.saveFile(absPath, buffer);
+      dirty = false;
+      updateStatus();
+      if (ok) terminal.print(`[${mode}] Guardado: ${escapeHtml(filename)}`, 'line line--success');
+      else terminal.print(`[${mode}] No se pudo guardar (localStorage lleno o bloqueado)`, 'line line--error');
+    };
+
+    textarea.addEventListener('input', () => { buffer = textarea.value; dirty = buffer !== original; updateStatus(); });
+    textarea.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
+        e.preventDefault();
+        if (dirty && !confirm('Hay cambios sin guardar. ¿Salir igualmente?')) return;
+        terminal.print(`[${mode}] Saliendo de ${escapeHtml(filename)}`, 'line line--muted');
+        closeEditor();
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (dirty && !confirm('Descartar cambios?')) return;
+        terminal.print(`[${mode}] Cancelado`, 'line line--muted');
+        closeEditor();
+      }
+    });
+  }
+
+  // ─── Comandos ────────────────────────────────────────────────
+  const EMAIL = 'anadieleamarga1dulce@gmail.com';
+
+  const COMMANDS = {
+    help: ({ args, terminal }) => {
+      const showAll = args.includes('--all') || args.includes('-a');
+      const PUB = [
+        ['help','Muestra esta ayuda'],['ls [dir]','Lista contenido'],['cd <dir>','Cambia de directorio'],
+        ['pwd','Directorio actual'],['cat <file>','Muestra un archivo'],['nano <file>','Editor nano'],
+        ['vim <file>','Editor vim'],['open <img>','Abre imagen en modal'],['tree','Árbol de directorios'],
+        ['whoami','Sobre mí'],['neofetch','Info del sistema'],['contact','Contacto'],
+        ['passwd','Cambiar contraseña (falsa)'],['ping <host>','Ping a un host'],['man <topic>','Manual'],
+        ['hint','Pista de easter egg'],['clear','Limpiar terminal'],
+      ];
+      const HID = [
+        ['sudo','Privilegios (spoiler: no)'],['rm','Borrar archivos'],['sl','¿Qué será?'],
+        ['coffee','☕'],['matrix','Wake up...'],['hack','Alias de matrix'],
+        ['congrats','Solo si lo mereces'],['reset','Borrar progreso de easter eggs'],
+      ];
+      const table = showAll ? [...PUB, ...HID] : PUB;
+      terminal.print(`<span class="line--accent2">Comandos disponibles${showAll ? ' (todos)' : ''}:</span>`, 'line');
+      terminal.print('', 'line');
+      for (const [c, d] of table) terminal.print(`  <span class="line--accent">${escapeHtml(c.padEnd(16))}</span>  <span class="line--muted">${escapeHtml(d)}</span>`, 'line');
+      terminal.print('', 'line');
+      terminal.print('Atajos: <span class="line--accent">↑/↓</span> historial · <span class="line--accent">Tab</span> autocompletar · <span class="line--accent">Ctrl+L</span> limpiar', 'line line--muted');
+      if (!showAll) terminal.print('¿Buscas más? Prueba <span class="line--warm">help --all</span>. 👀', 'line line--muted');
+    },
+
+    ls: ({ args, fs, terminal }) => {
+      const targetPath = args[0] || '.';
+      const node = fs.resolve(targetPath);
+      if (!node) { terminal.print(`ls: cannot access '${escapeHtml(targetPath)}': No such file or directory`, 'line line--error'); return; }
+      if (node.type === 'file') { terminal.print(escapeHtml(targetPath), 'line'); return; }
+      if (node.type === 'image') { terminal.print(`<span class="ls-img">${escapeHtml(targetPath)}</span>`, 'line'); return; }
+      const entries = Object.entries(node.children || {});
+      if (entries.length === 0) { terminal.print('(vacío)', 'line line--muted'); return; }
+      terminal.print(entries.sort(([a],[b]) => a.localeCompare(b)).map(([name, child]) => {
+        const n = escapeHtml(name);
+        if (child.type === 'dir') return `<span class="ls-dir">${n}/</span>`;
+        if (child.type === 'image') return `<span class="ls-img">${n}</span>`;
+        return `<span class="ls-file">${n}</span>`;
+      }).join('   '), 'line');
+    },
+
+    cd: ({ args, fs, terminal }) => {
+      const target = args[0] || '~';
+      const res = fs.cd(target);
+      if (!res.ok) terminal.print(`cd: ${escapeHtml(res.error)}`, 'line line--error');
+    },
+
+    pwd: ({ fs, terminal }) => {
+      terminal.print(fs.cwd.length === 0 ? '/' : '/' + fs.cwd.join('/'), 'line');
+    },
+
+    cat: async ({ args, fs, terminal }) => {
+      if (!args[0]) { terminal.print('cat: falta el nombre del archivo', 'line line--error'); return; }
+      const node = fs.resolve(args[0]);
+      if (!node) { terminal.print(`cat: ${escapeHtml(args[0])}: No such file or directory`, 'line line--error'); return; }
+      if (node.type === 'dir') { terminal.print(`cat: ${escapeHtml(args[0])}: Is a directory`, 'line line--error'); return; }
+      if (node.type === 'image') { terminal.print(`cat: ${escapeHtml(args[0])}: Es una imagen, prueba con "open"`, 'line line--error'); return; }
+      const admin = sessionStorage.getItem('auth:admin') === '1';
+      if (node.sensitive && !admin) await auth.prompt({ terminal, resource: `file:${args[0]}`, label: 'Contraseña' });
+      node.content.split('\n').forEach((l) => terminal.printText(l || ' ', 'line'));
+    },
+
+    tree: ({ fs, terminal }) => {
+      const walk = (node, prefix = '') => {
+        const entries = Object.entries(node.children || {}).sort(([a],[b]) => a.localeCompare(b));
+        entries.forEach(([name, child], i) => {
+          const isLast = i === entries.length - 1;
+          const branch = isLast ? '└── ' : '├── ';
+          const color = child.type === 'dir' ? 'ls-dir' : child.type === 'image' ? 'ls-img' : 'ls-file';
+          const suffix = child.type === 'dir' ? '/' : '';
+          terminal.print(`${prefix}${branch}<span class="${color}">${escapeHtml(name)}${suffix}</span>`, 'line');
+          if (child.type === 'dir') walk(child, prefix + (isLast ? '    ' : '│   '));
+        });
+      };
+      terminal.print(`<span class="ls-dir">${escapeHtml(fs.getPathString())}</span>`, 'line');
+      walk(fs.getCurrentNode());
+    },
+
+    clear: ({ terminal }) => terminal.clear(),
+
+    whoami: ({ args, terminal }) => {
+      if (args.includes('-v') || args.includes('--real')) {
+        easter.unlock('whoami-real', terminal);
+        terminal.print('🔓 Modo real desbloqueado:', 'line line--warm');
+        terminal.print('', 'line');
+        terminal.print('Soy Lorena. Me encanta el frontend bonito,', 'line');
+        terminal.print('pero también me pierdo en un Dockerfile o un script de bash.', 'line');
+        terminal.print('Creo que las mejores ideas salen de café + curiosidad.', 'line');
+        terminal.print(`Si quieres contactarme: <a class="contact-link" href="mailto:${EMAIL}">${EMAIL}</a>`, 'line');
+        terminal.print('Si has llegado hasta aquí, ya me caes bien. 💜', 'line line--accent2');
+        return;
+      }
+      terminal.print('<span class="line--accent2">Lorena</span> — Desarrolladora versátil', 'line');
+      terminal.print('Frontend · Backend · DevOps · Diseño', 'line');
+      terminal.print('Escribe "contact" para contactarme, o "whoami -v" para... ya verás.', 'line line--muted');
+    },
+
+    neofetch: ({ args, terminal }) => {
+      if (args.includes('-a')) {
+        easter.unlock('neofetch-a', terminal);
+        terminal.print(`<span class="line--warm">${String.raw`
+     /\
+    /  \      ✨
+   /    \    /
+  /      \  /
+ /  LORE  \/
+/  NA ♥    \
+\__________/`}</span>`, 'line');
+        terminal.print('(el arte ASCII cambia según la hora del día 🌙☀️)', 'line line--muted');
+      }
+      const info = [
+        `<span class="line--accent">lorena</span>@<span class="line--accent">portfolio</span>`,
+        '-----------------',
+        `<span class="line--warm">OS</span>: Portfolio Linux 1.0`,
+        `<span class="line--warm">Shell</span>: zsh 5.9`,
+        `<span class="line--warm">Stack</span>: JS · Node · Python · Docker`,
+        `<span class="line--warm">Editor</span>: VS Code / Neovim`,
+        `<span class="line--warm">Uptime</span>: ${new Date().toLocaleDateString('es-ES')}`,
+        `<span class="line--warm">Easter eggs</span>: ${easter.found.size}/${easter.total}`,
+      ];
+      const ascii = String.raw`
+   .--.
+  |o_o |
+  |:_/ |
+ //   \ \
+(|     | )
+/'\_   _/\`\
+\___)=(___/`.split('\n');
+      const max = Math.max(ascii.length, info.length);
+      for (let i = 0; i < max; i++) terminal.print(`<span class="line--accent2">${escapeHtml((ascii[i] ?? '').padEnd(18, ' '))}</span>  ${info[i] ?? ''}`, 'line');
+    },
+
+    nano: ({ args, fs, terminal }) => {
+      if (!args[0]) { terminal.print('Uso: nano <archivo>', 'line line--error'); return; }
+      openEditor({ fs, terminal, filename: args[0], mode: 'nano' });
+    },
+
+    vim: ({ args, fs, terminal }) => {
+      if (!args[0]) { terminal.print('Uso: vim <archivo>', 'line line--error'); return; }
+      openEditor({ fs, terminal, filename: args[0], mode: 'vim' });
+    },
+
+    open: ({ args, fs, terminal }) => {
+      if (!args[0]) { terminal.print('Uso: open <imagen>', 'line line--error'); return; }
+      const node = fs.resolve(args[0]);
+      if (!node) { terminal.print(`open: ${escapeHtml(args[0])}: No such file`, 'line line--error'); return; }
+      if (node.type !== 'image') { terminal.print(`open: ${escapeHtml(args[0])}: No es una imagen`, 'line line--error'); return; }
+      const modal = document.getElementById('image-modal');
+      const img = document.getElementById('modal-img');
+      const cap = document.getElementById('modal-caption');
+      img.src = node.src;
+      img.alt = node.alt || args[0];
+      cap.textContent = node.caption || args[0];
+      const close = () => { modal.close(); if (terminal.input) terminal.input.focus(); };
+      modal.querySelector('.modal__close').onclick = close;
+      modal.onclick = (e) => { if (e.target === modal) close(); };
+      modal.oncancel = () => terminal.input.focus();
+      modal.showModal();
+      terminal.print(`Abriendo ${escapeHtml(args[0])}...`, 'line line--muted');
+    },
+
+    contact: ({ args, terminal }) => {
+      if (args.includes('--hint')) {
+        terminal.print('💡 Pista: prueba "neofetch -a" o "coffee". Hay más secretos.', 'line line--warm');
+        easter.unlock('contact-hint', terminal);
+        return;
+      }
+      terminal.print('<span class="line--accent2">📬 Contacto</span>', 'line');
+      terminal.print('', 'line');
+      terminal.print(`  <span class="line--warm">Email   :</span> <a class="contact-link" href="mailto:${EMAIL}">${EMAIL}</a>`, 'line');
+      terminal.print(`  <span class="line--warm">GitHub  :</span> https://github.com/lorena`, 'line');
+      terminal.print(`  <span class="line--warm">LinkedIn:</span> https://linkedin.com/in/lorena`, 'line');
+      terminal.print('', 'line');
+      terminal.print('  ¿Colaboramos? Escríbeme y hablamos. 💜', 'line line--muted');
+    },
+
+    sudo: async ({ args, terminal }) => {
+      const cmd = args.join(' ').trim().toLowerCase();
+      if (cmd === 'make me a sandwich') {
+        terminal.print('Okay. 🥪', 'line line--success');
+        terminal.print('(Si no pillas la referencia: XKCD #149)', 'line line--muted');
+        easter.unlock('sandwich', terminal);
+        return;
+      }
+      if (cmd.startsWith('rm -rf')) {
+        terminal.print('[sudo] password for visitor:', 'line line--warm');
+        const pwd = await terminal.readPassword();
+        terminal.print('*'.repeat(pwd.length), 'line line--muted');
+        await terminal.simulateProgress('Solicitando permiso al kernel', 600);
+        terminal.print('🚨 ACCESO DENEGADO. Nice try 😈', 'line line--error');
+        terminal.print('(pero mira el huevo "rm -rf /" sin sudo...)', 'line line--muted');
+        easter.unlock('sudo-rm', terminal);
+        return;
+      }
+      terminal.print('[sudo] password for visitor:', 'line line--warm');
+      const pwd = await terminal.readPassword();
+      terminal.print('*'.repeat(pwd.length), 'line line--muted');
+      await terminal.simulateProgress('Verificando sudoers', 700);
+      terminal.print('visitor is not in the sudoers file. This incident has been reported. 🚨', 'line line--error');
+      terminal.print('(es broma, no se ha reportado nada)', 'line line--muted');
+      easter.unlock('sudo', terminal);
+    },
+
+    rm: ({ args, terminal }) => {
+      const target = args.join(' ').trim();
+      if (!/^(-rf|-r|-f)?\s*\/\*?$/.test(target)) {
+        terminal.print(`rm: no se puede eliminar '${escapeHtml(target || '(vacío)')}': Operación no permitida`, 'line line--error');
+        return;
+      }
+      easter.unlock('rm-rf', terminal);
+      const steps = [
+        '/home/lorena ................ eliminado',
+        '/etc ........................ eliminado',
+        '/usr ........................ eliminado',
+        '/var ........................ eliminado',
+        '/boot ....................... eliminado',
+        'kernel panic - not syncing: Intentional Easter Egg',
+      ];
+      let i = 0;
+      const iv = setInterval(() => {
+        terminal.print(`<span class="line--error">${escapeHtml(steps[i++])}</span>`, 'line');
+        if (i >= steps.length) {
+          clearInterval(iv);
+          setTimeout(() => {
+            terminal.print('', 'line');
+            terminal.print('😅 ...era broma. Nada se ha borrado.', 'line line--success');
+            terminal.print('Pero oye, ¿te gusta el caos? Escríbeme: contact/', 'line line--warm');
+          }, 700);
+        }
+      }, 300);
+    },
+
+    sl: ({ terminal }) => {
+      easter.unlock('sl', terminal);
+      const frames = [
+        '      ====        ________                ___________',
+        '  _D _|  |_______/        \\__I_I_____===__|_________|',
+        '   |(_)---  |   H\\________/ |   |        =|___ ___|  ',
+        '   /     |  |   H  |  |     |   |         ||_| |_||  ',
+        '  |      |  |   H  |__--------------------| [___] |  ',
+        '  | ________|___H__/__|_____/[][]~\\_______|       |  ',
+        '  |/ |   |-----------I_____I [][] []  D   |=======|__',
+        '__/ =| o |=-~~\\  /~~\\  /~~\\  /~~\\ ____Y___________|__',
+        ' |/-=|___|=    ||    ||    ||    |_____/~\\___/        ',
+        '  \\_/      \\O=====O=====O=====O_/      \\_/            ',
+      ];
+      frames.forEach(l => terminal.print(`<span class="line--warm">${escapeHtml(l)}</span>`, 'line'));
+      terminal.print('', 'line');
+      terminal.print('🚂 ¡Chuu chuu! Acabas de invocar al tren.', 'line line--muted');
+    },
+
+    coffee: ({ terminal }) => {
+      easter.unlock('coffee', terminal);
+      terminal.print('☕ Preparando café...', 'line line--warm');
+      const frames = ['[■□□□□□□□□□] 10%','[■■■□□□□□□□] 30%','[■■■■■□□□□□] 50%','[■■■■■■■□□□] 70%','[■■■■■■■■■□] 90%','[■■■■■■■■■■] 100%'];
+      let i = 0;
+      const iv = setInterval(() => {
+        terminal.print(frames[i++], 'line line--warm');
+        if (i >= frames.length) {
+          clearInterval(iv);
+          terminal.print('Café listo. Productividad +200%. Ahora sí, hablemos.', 'line line--success');
+        }
+      }, 220);
+    },
+
+    matrix: ({ terminal }) => {
+      easter.unlock('matrix', terminal);
+      terminal.print('Iniciando conexión a la Matrix...', 'line line--success');
+      const CHARS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789';
+      const COLORS = ['line--success','line--success','line--warm','line--accent','line--accent2'];
+      let count = 0;
+      const iv = setInterval(() => {
+        const line = Array.from({ length: 60 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join(' ');
+        const cls = COLORS[Math.floor(Math.random() * COLORS.length)];
+        terminal.print(`<span class="${cls}">${line}</span>`, 'line');
+        count++;
+        if (count > 15) {
+          clearInterval(iv);
+          terminal.print('', 'line');
+          terminal.print('Wake up, Neo... 🐇', 'line line--success');
+          terminal.print('(escribe "clear" para limpiar)', 'line line--muted');
+        }
+      }, 80);
+    },
+
+    hint: ({ terminal }) => {
+      const HINTS = {
+        'sl': '¿Has probado "sl"? Es un clásico de Unix.',
+        'rm-rf': 'Dicen que "rm -rf /" hace algo gracioso...',
+        'sudo': 'Prueba "sudo" con cualquier cosa. O "sudo make me a sandwich".',
+        'coffee': 'Lorena no funciona sin café. Prueba "coffee".',
+        'matrix': '¿Y si pruebas "matrix" o "hack"?',
+        'whoami-real': 'A veces "whoami" cuenta más con -v.',
+        'neofetch-a': '¿Qué hará "neofetch -a"? Prueba.',
+        'sandwich': 'XKCD #149: "sudo make me a sandwich".',
+        'sudo-rm': 'El combo "sudo rm -rf" es peligroso hasta aquí.',
+        'congrats': 'Encuentra los 12 y escribe "congrats".',
+        'admin': 'Hay una contraseña que te hace admin...',
+        'hunter2': 'La contraseña más famosa de internet tiene 7 letras.',
+      };
+      const found = easter.found;
+      const pending = Object.keys(HINTS).filter(k => !found.has(k));
+      if (pending.length === 0) { terminal.print('🎉 ¡Ya los has encontrado todos! Escribe "congrats".', 'line line--success'); return; }
+      const pick = pending[Math.floor(Math.random() * pending.length)];
+      terminal.print(`💡 Pista: ${HINTS[pick]}`, 'line line--warm');
+    },
+
+    congrats: ({ terminal }) => {
+      const found = easter.found;
+      if (found.size < easter.total) {
+        terminal.print(`Aún te faltan ${easter.total - found.size} easter eggs.`, 'line line--warm');
+        terminal.print(`Llevas ${found.size}/${easter.total}. Escribe "hint" para pistas.`, 'line line--muted');
+        return;
+      }
+      terminal.print('🏆🏆🏆 ¡FELICIDADES! Has encontrado TODOS los secretos.', 'line line--success');
+      terminal.print('', 'line');
+      terminal.print('Esto demuestra que eres una persona curiosa.', 'line');
+      terminal.print('Y la curiosidad es el mejor superpoder de un dev.', 'line line--accent2');
+      terminal.print('', 'line');
+      terminal.print('Ahora en serio: escríbeme y hablamos. 💜', 'line line--warm');
+      terminal.print(`→ <a class="contact-link" href="mailto:${EMAIL}?subject=Hola%20Lorena">${EMAIL}</a>`, 'line');
+    },
+
+    man: ({ args, terminal }) => {
+      const topic = (args[0] || '').toLowerCase();
+      if (topic === 'lorena') {
+        easter.unlock('man-lorena', terminal);
+        terminal.print(`<pre>LORENA(1)                    Manual del Sistema                   LORENA(1)
+
+NOMBRE
+    lorena — desarrolladora versátil y curiosa
+
+SINOPSIS
+    lorena [--frontend] [--backend] [--devops] [--design]
+
+DESCRIPCIÓN
+    Esta terminal es su rincón. Contiene secretos.
+    ¿Has probado "sudo make me a sandwich"?
+
+OPCIONES
+    -v, --real      Muestra la versión sincera de Lorena
+    --hint          Da una pista sobre un easter egg
+    --coffee        Activa protocolo de cafeína
+
+AUTOR
+    Lorena, con ayuda de mucha curiosidad.</pre>`, 'line');
+        return;
+      }
+      terminal.print(`No hay entrada de manual para "${escapeHtml(topic || '(vacío)')}".`, 'line line--error');
+      terminal.print('Prueba: man lorena', 'line line--muted');
+    },
+
+    ping: async ({ args, terminal }) => {
+      const host = args[0] || 'localhost';
+      terminal.print(`PING ${escapeHtml(host)} (127.0.0.1): 56 data bytes`, 'line');
+      for (let i = 1; i <= 4; i++) {
+        await new Promise(r => setTimeout(r, 300));
+        const ms = (Math.random() * 20 + 5).toFixed(1);
+        terminal.print(`64 bytes from ${escapeHtml(host)}: icmp_seq=${i} ttl=64 time=${ms} ms`, 'line line--success');
+      }
+      terminal.print(`--- ${escapeHtml(host)} ping statistics ---`, 'line line--muted');
+      terminal.print('4 packets transmitted, 4 received, 0% packet loss', 'line line--muted');
+      if (host === 'google.com' || host === 'lorena.dev') easter.unlock('ping', terminal);
+    },
+
+    passwd: async ({ terminal }) => {
+      terminal.print('Cambiando contraseña (falsa) del sistema...', 'line line--warm');
+      const old = await terminal.readPassword('Contraseña actual: ');
+      terminal.print('*'.repeat(old.length), 'line line--muted');
+      const np = await terminal.readPassword('Nueva contraseña: ');
+      terminal.print('*'.repeat(np.length), 'line line--muted');
+      await terminal.simulateProgress('Actualizando', 600);
+      terminal.print('✓ Contraseña actualizada. (No se ha guardado nada, era broma)', 'line line--success');
+    },
+
+    reset: ({ terminal }) => {
+      if (!confirm('¿Borrar tu progreso de easter eggs? (No toca tus archivos editados)')) return;
+      easter.reset();
+      terminal.print('✓ Progreso de easter eggs borrado.', 'line line--success');
+      terminal.print('Los archivos que editaste siguen guardados.', 'line line--muted');
+    },
+  };
+  COMMANDS.hack = COMMANDS.matrix;
+
+  // ─── Terminal ────────────────────────────────────────────────
+  class Terminal {
+    constructor() {
+      this.output = document.getElementById('terminal-output');
+      this.form = document.getElementById('terminal-form');
+      this.input = document.getElementById('terminal-input');
+      this.prompt = document.getElementById('prompt-path');
+      this.fs = new FileSystem(JSON.parse(JSON.stringify(FILESYSTEM_DATA)));
+      this.history = [];
+      this.historyIndex = -1;
+      this._bindEvents();
+      this._updatePrompt();
+      this._welcome();
+    }
+
+    _bindEvents() {
+      this.form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const line = this.input.value.trim();
+        this.input.value = '';
+        if (line) this._exec(line);
+      });
+
+      this.input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp') { e.preventDefault(); this._navigateHistory(-1); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); this._navigateHistory(1); }
+        else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); this.clear(); }
+        else if (e.key === 'Tab') { e.preventDefault(); this._autocomplete(); }
+      });
+
+      const promptEl = document.querySelector('.terminal__prompt');
+      if (promptEl) promptEl.addEventListener('click', () => this.input.focus());
+      const terminalEl = document.querySelector('.terminal');
+      if (terminalEl) terminalEl.addEventListener('click', (e) => {
+        if (!e.target.closest('button, a, input, textarea, dialog')) this.input.focus();
+      });
+    }
+
+    _navigateHistory(dir) {
+      if (this.history.length === 0) return;
+      if (this.historyIndex === -1) this.historyIndex = this.history.length;
+      this.historyIndex = Math.max(0, Math.min(this.history.length, this.historyIndex + dir));
+      this.input.value = this.history[this.historyIndex] ?? '';
+      requestAnimationFrame(() => {
+        const len = this.input.value.length;
+        this.input.setSelectionRange(len, len);
+      });
+    }
+
+    _autocomplete() {
+      const value = this.input.value;
+      if (value.includes('"') || value.includes("'")) return;
+      const parts = value.split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return;
+      if (parts.length === 1) {
+        const matches = Object.keys(COMMANDS).filter(c => c.startsWith(parts[0]));
+        if (matches.length === 1) this.input.value = matches[0] + ' ';
+        else if (matches.length > 1) this.print(matches.map(m => `<span class="line--accent">${escapeHtml(m)}</span>`).join('   '), 'line');
+        return;
+      }
+      const prefix = parts[parts.length - 1];
+      const node = this.fs.getCurrentNode();
+      if (node.type !== 'dir') return;
+      const matches = Object.keys(node.children || {}).filter(name => name.startsWith(prefix));
+      if (matches.length === 1) {
+        const isDir = node.children[matches[0]].type === 'dir';
+        parts[parts.length - 1] = matches[0] + (isDir ? '/' : ' ');
+        this.input.value = parts.join(' ');
+      } else if (matches.length > 1) {
+        this.print(matches.map(m => {
+          const type = node.children[m].type;
+          const cls = type === 'dir' ? 'ls-dir' : type === 'image' ? 'ls-img' : 'ls-file';
+          return `<span class="${cls}">${escapeHtml(m)}</span>`;
+        }).join('   '), 'line');
+      }
+    }
+
+    _welcome() {
+      this.print('Bienvenida a la terminal de <span class="line--accent2">Lorena</span> 🖥️', 'line');
+      this.print('Escribe <span class="line--accent">help</span> para ver los comandos disponibles.', 'line');
+      this.print('', 'line');
+    }
+
+    async _exec(line) {
+      this.print(`<span class="prompt-echo">${this.prompt.textContent}</span> ${escapeHtml(line)}`, 'line line--echo');
+      this.history.push(line);
+      this.historyIndex = -1;
+      const parsed = parseCommand(line);
+      if (!parsed.cmd) return;
+      const handler = COMMANDS[parsed.cmd];
+      if (!handler) {
+        this.print(`command not found: ${escapeHtml(parsed.cmd)}`, 'line line--error');
+        this.print('Prueba con "help".', 'line line--muted');
+        return;
+      }
+      try { await handler({ args: parsed.args, flags: parsed.flags, raw: parsed.raw, fs: this.fs, terminal: this }); }
+      catch (err) { console.error(err); this.print(`Error ejecutando "${escapeHtml(parsed.cmd)}": ${escapeHtml(err.message)}`, 'line line--error'); }
+      this._updatePrompt();
+      this._scrollBottom();
+    }
+
+    _updatePrompt() {
+      const path = this.fs.getPathString();
+      this.prompt.innerHTML = `lorena@portfolio:<span class="line--warm">${escapeHtml(path)}</span>$`;
+    }
+
+    _scrollBottom() { requestAnimationFrame(() => { this.output.scrollTop = this.output.scrollHeight; }); }
+
+    print(html = '', cls = 'line') {
+      const el = document.createElement('div');
+      el.className = cls;
+      el.innerHTML = html;
+      this.output.appendChild(el);
+      this._scrollBottom();
+    }
+
+    printText(text = '', cls = 'line') {
+      const el = document.createElement('div');
+      el.className = cls;
+      el.textContent = text;
+      this.output.appendChild(el);
+      this._scrollBottom();
+    }
+
+    clear() { this.output.innerHTML = ''; }
+
+    readPassword(promptText = '> ') {
+      return new Promise((resolve) => {
+        const line = document.createElement('div');
+        line.className = 'line line--warm';
+        line.innerHTML = `<span class="line--warm">${escapeHtml(promptText)}</span><span class="password-echo"></span>`;
+        const echo = line.querySelector('.password-echo');
+        this.output.appendChild(line);
+        this._scrollBottom();
+        const tempInput = document.createElement('input');
+        tempInput.type = 'text';
+        tempInput.className = 'sr-only';
+        tempInput.setAttribute('aria-label', promptText);
+        document.body.appendChild(tempInput);
+        tempInput.focus();
+        let buf = '';
+        const handler = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            tempInput.removeEventListener('keydown', handler);
+            tempInput.remove();
+            this.input.focus();
+            resolve(buf);
+          } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            buf = buf.slice(0, -1);
+            echo.textContent = '*'.repeat(buf.length);
+          } else if (e.key.length === 1) {
+            e.preventDefault();
+            buf += e.key;
+            echo.textContent = '*'.repeat(buf.length);
+          }
+        };
+        tempInput.addEventListener('keydown', handler);
+      });
+    }
+
+    simulateProgress(label, duration = 800) {
+      return new Promise((resolve) => {
+        const line = document.createElement('div');
+        line.className = 'line line--muted';
+        this.output.appendChild(line);
+        const start = performance.now();
+        const tick = (now) => {
+          const t = Math.min(1, (now - start) / duration);
+          const pct = Math.floor(t * 100);
+          const filled = Math.floor(pct / 5);
+          const blocks = '█'.repeat(filled) + '░'.repeat(20 - filled);
+          line.innerHTML = `<span class="line--warm">${blocks}</span> ${pct}% ${escapeHtml(label)}...`;
+          if (t < 1) requestAnimationFrame(tick);
+          else {
+            line.innerHTML = `<span class="line--success">${blocks}</span> 100% ${escapeHtml(label)} ✓`;
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+    }
+  }
+
+  // ─── Arranque ────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    window.__terminal = new Terminal();
+  });
+})();
+</script>
+</body>
+</html>
