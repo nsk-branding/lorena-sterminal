@@ -64,6 +64,7 @@ body {
 .line--success { color: var(--green); }
 .line--muted { color: var(--fg-muted); }
 .line--warm { color: var(--orange); }
+.line--accent { color: var(--orange); }
 .line--accent2 { color: var(--orange-bright); }
 .ls-dir { color: var(--orange); font-weight: 700; }
 .ls-file { color: var(--fg); }
@@ -97,7 +98,7 @@ body {
   'use strict';
 
   const escapeHtml = (str) => String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  
+
   const FS = {
     type: 'dir',
     children: {
@@ -113,25 +114,42 @@ body {
   // Set para guardar los paths absolutos que ya fueron desbloqueados
   const unlocked = new Set();
 
+  function ensureUnlocked(node, relPath, fs, terminal) {
+    if (!node.sensitive) return true;
+    const absPath = fs.getAbsolutePath(relPath);
+    if (unlocked.has(absPath)) return true;
+
+    terminal.print(`🔒 Password required for "${escapeHtml(relPath)}":`, 'line line--warm');
+    const pwd = prompt(`Password for "${relPath}":`);
+    if (pwd === null) {
+      terminal.print('Access denied.', 'line line--error');
+      return false;
+    }
+    terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
+    terminal.print('🔓 Password accepted. Access granted.', 'line line--success');
+    unlocked.add(absPath);
+    return true;
+  }
+
   const COMMANDS = {
     help: ({ terminal }) => {
       terminal.print(`<span class="line--accent2">Available commands:</span>`, 'line');
       terminal.print(`  help, ls, cd, pwd, cat, nano, vim, whoami, neofetch, contact, sudo, sl, coffee, matrix, hint, clear`, 'line');
     },
-    
+
     ls: ({ args, fs, terminal }) => {
       const node = fs.resolve(args[0] || '.');
       if (!node) return terminal.print(`ls: cannot access '${escapeHtml(args[0])}'`, 'line line--error');
       const entries = Object.entries(node.children || {});
-      if(entries.length === 0) return terminal.print('(empty)', 'line');
+      if (entries.length === 0) return terminal.print('(empty)', 'line');
       terminal.print(entries.map(([n, c]) => `<span class="${c.type === 'dir' ? 'ls-dir' : 'ls-file'}">${escapeHtml(n)}${c.type === 'dir' ? '/' : ''}</span>`).join('   '), 'line');
     },
-    
+
     cd: ({ args, fs, terminal }) => {
       const res = fs.cd(args[0] || '~');
       if (!res.ok) terminal.print(`cd: ${escapeHtml(res.error)}`, 'line line--error');
     },
-    
+
     pwd: ({ fs, terminal }) => terminal.print('/' + fs.cwd.join('/'), 'line'),
 
     cat: ({ args, fs, terminal }) => {
@@ -139,18 +157,8 @@ body {
       const node = fs.resolve(args[0]);
       if (!node) return terminal.print(`cat: ${escapeHtml(args[0])}: No such file`, 'line line--error');
       if (node.type !== 'file') return terminal.print(`cat: ${escapeHtml(args[0])}: Is not a file`, 'line line--error');
-      
-      if (node.sensitive) {
-        const absPath = fs.getAbsolutePath(args[0]);
-        if (!unlocked.has(absPath)) {
-          terminal.print(`🔒 Password required for "${escapeHtml(args[0])}":`, 'line line--warm');
-          const pwd = prompt(`Password for "${args[0]}":`);
-          if (pwd === null) { terminal.print('Access denied.', 'line line--error'); return; }
-          terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
-          unlocked.add(absPath);
-        }
-      }
-      
+      if (!ensureUnlocked(node, args[0], fs, terminal)) return;
+
       node.content.split('\n').forEach((l) => terminal.printText(l || ' ', 'line'));
     },
 
@@ -158,43 +166,23 @@ body {
       if (!args[0]) return terminal.print('Usage: nano <file>', 'line line--error');
       const node = fs.resolve(args[0]);
       if (!node || node.type !== 'file') return terminal.print(`nano: ${escapeHtml(args[0])}: No such file`, 'line line--error');
+      if (!ensureUnlocked(node, args[0], fs, terminal)) return;
 
-      if (node.sensitive) {
-        const absPath = fs.getAbsolutePath(args[0]);
-        if (!unlocked.has(absPath)) {
-          terminal.print(`🔒 Password required for "${escapeHtml(args[0])}":`, 'line line--warm');
-          const pwd = prompt(`Password for "${args[0]}":`);
-          if (pwd === null) { terminal.print('Access denied.', 'line line--error'); return; }
-          terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
-          unlocked.add(absPath);
-        }
-      }
-
-      openEditor({ fs, terminal, filename: args[0], mode: 'nano' });
+      openEditor({ target: node, terminal, filename: args[0], mode: 'nano' });
     },
 
     vim: ({ args, fs, terminal }) => {
       if (!args[0]) return terminal.print('Usage: vim <file>', 'line line--error');
       const node = fs.resolve(args[0]);
       if (!node || node.type !== 'file') return terminal.print(`vim: ${escapeHtml(args[0])}: No such file`, 'line line--error');
+      if (!ensureUnlocked(node, args[0], fs, terminal)) return;
 
-      if (node.sensitive) {
-        const absPath = fs.getAbsolutePath(args[0]);
-        if (!unlocked.has(absPath)) {
-          terminal.print(`🔒 Password required for "${escapeHtml(args[0])}":`, 'line line--warm');
-          const pwd = prompt(`Password for "${args[0]}":`);
-          if (pwd === null) { terminal.print('Access denied.', 'line line--error'); return; }
-          terminal.print('*'.repeat(pwd.length || 4), 'line line--muted');
-          unlocked.add(absPath);
-        }
-      }
-
-      openEditor({ fs, terminal, filename: args[0], mode: 'vim' });
+      openEditor({ target: node, terminal, filename: args[0], mode: 'vim' });
     },
 
     clear: ({ terminal }) => terminal.clear(),
     whoami: ({ terminal }) => terminal.print('Lorena. Developer.', 'line'),
-    
+
     neofetch: ({ terminal }) => {
       const info = [
         `<span class="line--accent">lorena</span>@<span class="line--accent">linux</span>`,
@@ -211,11 +199,13 @@ body {
 (|     | )
 /'\_   _/\`\
 \___)=(___/`.split('\n');
-      for (let i = 0; i < Math.max(ascii.length, info.length); i++) terminal.print(`<span class="line--accent2">${escapeHtml((ascii[i] || '').padEnd(18, ' '))}</span>  ${info[i] || ''}`, 'line');
+      for (let i = 0; i < Math.max(ascii.length, info.length); i++) {
+        terminal.print(`<span class="line--accent2">${escapeHtml((ascii[i] || '').padEnd(18, ' '))}</span>  ${info[i] || ''}`, 'line');
+      }
     },
-    
+
     contact: ({ terminal }) => terminal.print(`Email: anadieleamarga1dulce@gmail.com`, 'line'),
-    
+
     sudo: ({ terminal }) => {
       const pwd = prompt('[sudo] password for visitor:');
       if (pwd !== null) {
@@ -223,38 +213,38 @@ body {
         terminal.print('visitor is not in the sudoers file. This incident has been reported.', 'line line--error');
       }
     },
-    
+
     sl: ({ terminal }) => {
       const train = `      ====        ________                ___________\n  _D _|  |_______/        \\__I_I_____===__|_________|\n   |(_)---  |   H\\________/ |   |        =|___ ___|  \n   /     |  |   H  |  |     |   |         ||_| |_||  \n  |      |  |   H  |__--------------------| [___] |  \n  | ________|___H__/__|_____/[][]~\\_______|       |  \n  |/ |   |-----------I_____I [][] []  D   |=======|__\n__/ =| o |=-~~\\  /~~\\  /~~\\  /~~\\ ____Y___________|__\n |/-=|___|=    ||    ||    ||    |_____/~\\___/        \n  \\_/      \\O=====O=====O=====O_/      \\_/            `;
       terminal.print(`<span class="line--warm">${escapeHtml(train)}</span>`, 'line');
     },
-    
+
     coffee: ({ terminal }) => {
       terminal.print('☕ Brewing coffee...', 'line line--warm');
       setTimeout(() => terminal.print('Coffee ready. Productivity +200%.', 'line line--success'), 1000);
     },
-    
+
     // EL NUEVO MATRIX CON MENSAJES OCULTOS
     matrix: ({ terminal }) => {
       terminal.print('Connecting to the Matrix...', 'line line--success');
-      
+
       const CHARS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789';
       const COLORS = ['line--success','line--success','line--warm','line--accent','line--accent2'];
-      
+
       const MENSAJES = [
         "D E S P I E R T A ,  N A D A   E S  R E A L",
         "E L   C O D I G O   E S T A   E N   T I",
         "S I G U E   L A   L I E B R E",
         "C O S A   T E   A M O",
       ];
-      
+
       let mensajeIndex = 0;
       let letraIndex = 0;
       let count = 0;
-      
+
       const iv = setInterval(() => {
         let line = Array.from({ length: 55 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join(' ');
-        
+
         if (count > 3 && count % 4 === 0 && mensajeIndex < MENSAJES.length) {
           const msg = MENSAJES[mensajeIndex];
           const chunk = msg.substring(letraIndex, letraIndex + 10);
@@ -269,7 +259,7 @@ body {
 
         const cls = COLORS[Math.floor(Math.random() * COLORS.length)];
         terminal.print(`<span class="${cls}">${escapeHtml(line)}</span>`, 'line');
-        
+
         count++;
         if (count > 50) {
           clearInterval(iv);
@@ -279,27 +269,30 @@ body {
         }
       }, 60);
     },
-    
+
     hint: ({ terminal }) => {
       terminal.print('💡 Hint: Have you tried "sudo", "sl", "coffee" or "matrix"?', 'line line--warm');
     },
   };
 
-  function openEditor({ fs, terminal, filename, mode }) {
-    const target = fs.resolve(filename);
-    const absPath = fs.getAbsolutePath(filename);
+  function openEditor({ target, terminal, filename, mode }) {
     const original = target.content ?? '';
     let buffer = original;
 
     const wrapper = document.createElement('div');
     wrapper.className = `editor editor--${mode}`;
     wrapper.innerHTML = `<div class="editor__header">${mode === 'vim' ? '-- VIM --' : 'GNU nano 7.2'} <span class="line--muted">${escapeHtml(filename)}</span></div>`;
-    
+
     const textarea = document.createElement('textarea');
     textarea.className = 'editor__textarea';
     textarea.value = original;
     textarea.spellcheck = false;
     wrapper.appendChild(textarea);
+
+    const status = document.createElement('div');
+    status.className = 'editor__status';
+    status.textContent = 'Ready';
+    wrapper.appendChild(status);
 
     const footer = document.createElement('div');
     footer.className = 'editor__footer';
@@ -312,7 +305,9 @@ body {
 
     const closeEditor = () => { wrapper.remove(); terminal.input.focus(); };
     const save = () => {
-      // Simulamos guardado
+      buffer = textarea.value;
+      target.content = buffer;
+      status.textContent = `Saved (${buffer.length} chars)`;
       terminal.print(`[${mode}] Saved: ${escapeHtml(filename)}`, 'line line--success');
     };
 
@@ -327,54 +322,39 @@ body {
     constructor(tree) { this.root = tree; this.cwd = []; }
     getCurrentNode() { return this.cwd.reduce((n, name) => n.children[name], this.root); }
     getPathString() { return this.cwd.length === 0 ? '~' : '~/' + this.cwd.join('/'); }
+    _normalizeSegments(pathArg = '.') {
+      if (!pathArg || pathArg === '.') return [...this.cwd];
+      if (pathArg === '~' || pathArg === '/') return [];
+      const rawParts = pathArg.startsWith('/') ? pathArg.split('/') : [...this.cwd, ...pathArg.split('/')];
+      const stack = [];
+      for (const p of rawParts) {
+        if (!p || p === '.') continue;
+        if (p === '..') {
+          if (stack.length > 0) stack.pop();
+        } else {
+          stack.push(p);
+        }
+      }
+      return stack;
+    }
     getAbsolutePath(rel) {
-      if (!rel || rel === '.') return [...this.cwd].join('/');
-      if (rel === '~' || rel === '/') return '';
-      let parts = rel.startsWith('/') ? rel.split('/') : [...this.cwd, ...rel.split('/')];
-      let stack = [];
-      for (const p of parts) { if (!p || p === '.') continue; if (p === '..') stack.pop(); else stack.push(p); }
-      return stack.join('/');
+      return this._normalizeSegments(rel).join('/');
     }
     resolve(pathArg = '.') {
       if (pathArg === '.') return this.getCurrentNode();
-      if (pathArg === '~') return this.root;
-      let parts = pathArg.startsWith('/') ? pathArg.split('/') : [...this.cwd, ...pathArg.split('/')];
+      if (pathArg === '~' || pathArg === '/') return this.root;
+      const segments = this._normalizeSegments(pathArg);
       let node = this.root;
-      for (const p of parts) { 
-        if (!p || p === '.') continue; 
-        if (p === '..') { 
-          // Fix para cd ..
-          if (this.cwd.length > 0) {
-            // Si estamos resolviendo un path relativo, retrocedemos en el path actual
-            const idx = parts.indexOf(p);
-            const newCwd = [...this.cwd];
-            newCwd.pop();
-            parts = [...newCwd, ...parts.slice(idx + 1)];
-            // Reiniciamos el bucle desde la raíz con el nuevo path
-            node = this.root;
-            for (const np of parts) { if (!np || np === '.') continue; if (!node.children?.[np]) return null; node = node.children[np]; }
-            return node;
-          }
-        } 
-        if (!node.children?.[p]) return null; 
-        node = node.children[p]; 
+      for (const seg of segments) {
+        if (!node.children || !node.children[seg]) return null;
+        node = node.children[seg];
       }
       return node;
     }
     cd(pathArg) {
       const target = this.resolve(pathArg);
       if (!target || target.type !== 'dir') return { ok: false, error: `Not a directory` };
-      
-      if (pathArg === '~' || pathArg === '/') { this.cwd = []; return { ok: true }; }
-      
-      let parts = pathArg.startsWith('/') ? pathArg.split('/') : [...this.cwd, ...pathArg.split('/')];
-      let stack = [];
-      for (const p of parts) { 
-        if (!p || p === '.') continue; 
-        if (p === '..') stack.pop(); 
-        else stack.push(p); 
-      }
-      this.cwd = stack;
+      this.cwd = this._normalizeSegments(pathArg);
       return { ok: true };
     }
   }
@@ -388,7 +368,7 @@ body {
       this.fs = new FileSystem(FS);
       this.history = [];
       this.historyIndex = -1;
-      
+
       this._bindEvents();
       this._updatePrompt();
       this.print('Welcome to <span class="line--accent2">Lorena</span>\'s terminal 🖥️', 'line');
@@ -396,11 +376,11 @@ body {
     }
 
     _bindEvents() {
-      this.form.addEventListener('submit', (e) => { 
-        e.preventDefault(); 
-        const v = this.input.value.trim(); 
-        this.input.value = ''; 
-        if (v) this._exec(v); 
+      this.form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = this.input.value.trim();
+        this.input.value = '';
+        if (v) this._exec(v);
       });
 
       this.input.addEventListener('keydown', (e) => {
@@ -463,28 +443,28 @@ body {
       this.historyIndex = -1;
       const [cmd, ...args] = line.split(/\s+/);
       if (!COMMANDS[cmd]) return this.print(`command not found: ${escapeHtml(cmd)}`, 'line line--error');
-      
-      try { 
-        COMMANDS[cmd]({ args, fs: this.fs, terminal: this }); 
-      } catch (e) { 
-        this.print(`Error: ${e.message}`, 'line line--error'); 
+
+      try {
+        COMMANDS[cmd]({ args, fs: this.fs, terminal: this });
+      } catch (e) {
+        this.print(`Error: ${e.message}`, 'line line--error');
       }
-      
+
       this._updatePrompt();
       this._scrollBottom();
     }
 
-    _updatePrompt() { 
-      this.prompt.innerHTML = `lorena@linux:<span class="prompt__path">${escapeHtml(this.fs.getPathString())}</span>$`; 
+    _updatePrompt() {
+      this.prompt.innerHTML = `lorena@linux:<span class="prompt__path">${escapeHtml(this.fs.getPathString())}</span>$`;
     }
-    _scrollBottom() { 
-      requestAnimationFrame(() => { this.output.scrollTop = this.output.scrollHeight; }); 
+    _scrollBottom() {
+      requestAnimationFrame(() => { this.output.scrollTop = this.output.scrollHeight; });
     }
-    print(html, cls = 'line') { 
-      const d = document.createElement('div'); d.className = cls; d.innerHTML = html; this.output.appendChild(d); this._scrollBottom(); 
+    print(html, cls = 'line') {
+      const d = document.createElement('div'); d.className = cls; d.innerHTML = html; this.output.appendChild(d); this._scrollBottom();
     }
-    printText(txt, cls = 'line') { 
-      const d = document.createElement('div'); d.className = cls; d.textContent = txt; this.output.appendChild(d); this._scrollBottom(); 
+    printText(txt, cls = 'line') {
+      const d = document.createElement('div'); d.className = cls; d.textContent = txt; this.output.appendChild(d); this._scrollBottom();
     }
     clear() { this.output.innerHTML = ''; }
   }
